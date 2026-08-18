@@ -1,0 +1,98 @@
+import { Injectable, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { OpenAiImageProvider } from '../common/openai-image-provider';
+import { saveRenderImage, readReferenceImage } from '../common/storage';
+import { buildRevisionGraph } from './revision.graph';
+import { ChatMemoryRepository } from './chat-memory.repository';
+import { CircuitOpenError } from '../common/resilience';
+
+@Injectable()
+export class RevisionService {
+  private graph = buildRevisionGraph(new OpenAiImageProvider());
+
+  constructor(private prisma: PrismaService, private chatMemory: ChatMemoryRepository) {}
+
+  async revise(designId: string, message: string) {
+    const design = await this.prisma.design.findUniqueOrThrow({
+      where: { id: designId },
+      include: { spec: true, wallPreset: true, renders: true },
+    });
+
+    if (!design.spec || (!design.wallPreset && !design.customWallImageUrl)) {
+      throw new BadRequestException('Design belum lengkap (spec/wall belum diisi).');
+    }
+
+    // 1. Persist the user's message (embedded) and pull semantically relevant history.
+    await this.chatMemory.saveMessage(designId, 'USER', message);
+    const relevantHistory = await this.chatMemory.findRelevantHistory(designId, message);
+
+    // Same reference-photo resolution as RenderService.generate -- the
+    // user's own upload if present, otherwise the wall preset's photo -- so
+    // a regenerated render (if this instruction needs one) stays grounded in
+    // a real image instead of a text-only reinterpretation.
+    const wallImageUrl = design.customWallImageUrl ?? design.wallPreset!.imageUrl;
+    const [wallImage, logoImage] = await Promise.all([
+      readReferenceImage(wallImageUrl),
+      design.logoUrl ? readReferenceImage(design.logoUrl) : Promise.resolve(undefined),
+    ]);
+
+    // 2. Run the LangGraph revision agent (safety_filter -> interpret_instruction -> ...).
+    let result;
+    try {
+      result = await this.graph.invoke({
+        designId,
+        instruction: message,
+        relevantHistory: relevantHistory.map((m) => ({ role: m.role, content: m.content })),
+        design: {
+          logoText: design.logoText,
+          widthInches: design.widthInches,
+          heightInches: design.heightInches,
+          positionX: design.positionX,
+          positionY: design.positionY,
+          scale: design.scale,
+        },
+        wall: design.wallPreset ?? { name: 'Uploaded Wall Photo' },
+        wallImage,
+        logoImage,
+        spec: design.spec,
+      });
+    } catch (err) {
+      if (err instanceof CircuitOpenError) {
+        throw new ServiceUnavailableException(
+          'Layanan AI sedang bermasalah (terlalu banyak gagal berturut-turut). Coba lagi dalam beberapa saat.',
+        );
+      }
+      throw err;
+    }
+
+    if (result.servedFromCache) {
+      console.log(`[context-cache] Served design ${designId} revision from cache — skipped chat model + image gen.`);
+    }
+
+    // 3. Apply spec changes, if any.
+    if (result.specPatch && Object.keys(result.specPatch).length > 0) {
+      await this.prisma.signSpec.update({ where: { designId }, data: result.specPatch });
+    }
+
+    // 4. Persist a new render version if the agent regenerated images.
+    let render = design.renders[design.renders.length - 1] ?? null;
+    if (result.needsRerender && result.dayImage && result.nightImage) {
+      const version = design.renders.length + 1;
+      const dayImageUrl = await saveRenderImage(designId, `v${version}-day.png`, result.dayImage.buffer);
+      const nightImageUrl = await saveRenderImage(designId, `v${version}-night.png`, result.nightImage.buffer);
+      render = await this.prisma.render.create({
+        data: { designId, version, dayImageUrl, nightImageUrl, promptUsed: 'revision' },
+      });
+    }
+
+    // 5. Persist the agent's reply (also embedded, so future turns can retrieve it).
+    const agentMessage = await this.chatMemory.saveMessage(designId, 'AGENT', result.replyMessage);
+
+    return {
+      agentMessage,
+      render,
+      specChanged: Object.keys(result.specPatch ?? {}).length > 0,
+      servedFromCache: !!result.servedFromCache,
+    };
+  }
+}

@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { api, Design } from '../api/client';
+import SpecSheet from '../components/SpecSheet';
+import ChatPanel from '../components/ChatPanel';
+
+export default function ReviewPage() {
+  const { id } = useParams<{ id: string }>();
+  const [design, setDesign] = useState<Design | null>(null);
+  const [view, setView] = useState<'day' | 'night'>('day');
+  const [busy, setBusy] = useState(false);
+  const [exportUrl, setExportUrl] = useState<string | null>(null);
+
+  async function refresh() {
+    if (!id) return;
+    const d = await api.getDesign(id);
+    setDesign(d);
+  }
+
+  useEffect(() => {
+    refresh();
+  }, [id]);
+
+  if (!design) return <p>Memuat…</p>;
+
+  const latestRender = design.renders[0];
+
+  async function handleSend(message: string) {
+    if (!id) return;
+    await api.revise(id, message);
+    await refresh();
+  }
+
+  async function handleApprove() {
+    if (!id) return;
+    setBusy(true);
+    try {
+      await api.approve(id);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleExport() {
+    if (!id) return;
+    setBusy(true);
+    try {
+      const { url } = await api.exportPdf(id);
+      setExportUrl(api.assetUrl(url));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <h1>{design.name}</h1>
+          <p>{design.logoText} · {design.wallPreset?.name ?? (design.customWallImageUrl ? 'Custom Wall Photo' : 'Wall belum dipilih')}</p>
+        </div>
+        <span className={`status-badge status-${design.status}`}>{design.status}</span>
+      </div>
+
+      <div className="grid-2" style={{ alignItems: 'start', gap: 24 }}>
+        <div>
+          <div style={{ marginBottom: 12 }}>
+            <div className="render-toggle">
+              <button className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}>Day View</button>
+              <button className={`${view === 'night' ? 'active night' : ''}`} onClick={() => setView('night')}>Night View</button>
+            </div>
+          </div>
+
+          <div className="render-frame">
+            {latestRender ? (
+              <img
+                src={api.assetUrl(view === 'day' ? latestRender.dayImageUrl : latestRender.nightImageUrl)}
+                alt={`${view} view`}
+              />
+            ) : (
+              <p className="empty">Belum ada render.</p>
+            )}
+          </div>
+
+          {design.spec && (
+            <div style={{ marginTop: 20 }}>
+              <SpecSheet design={design} />
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+            <button className="btn btn-primary" disabled={busy || design.status === 'APPROVED'} onClick={handleApprove}>
+              {design.status === 'APPROVED' ? 'Approved ✓' : 'Approve Design'}
+            </button>
+            <button className="btn btn-dark" disabled={busy || !latestRender} onClick={handleExport}>
+              Export PDF
+            </button>
+            {exportUrl && (
+              <a href={exportUrl} target="_blank" rel="noreferrer" className="btn btn-secondary">
+                Buka PDF ↗
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div style={{ height: 520 }}>
+          <ChatPanel messages={design.chatMessages ?? []} onSend={handleSend} disabled={!latestRender} />
+        </div>
+      </div>
+    </>
+  );
+}

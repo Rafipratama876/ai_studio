@@ -1,0 +1,117 @@
+// Prisma schema for AI Channel Letters
+// Requires Postgres with the `pgvector` extension enabled.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+enum DesignStatus {
+  DRAFT
+  RENDERING
+  READY
+  APPROVED
+}
+
+enum ChatRole {
+  USER
+  AGENT
+}
+
+model WallPreset {
+  id          String   @id @default(uuid())
+  name        String
+  imageUrl    String
+  description String?
+  createdAt   DateTime @default(now())
+
+  designs Design[]
+}
+
+model Design {
+  id            String       @id @default(uuid())
+  name          String
+  logoUrl       String?
+  logoText      String?
+  wallPresetId  String?
+  wallPreset    WallPreset?  @relation(fields: [wallPresetId], references: [id])
+  // Set instead of wallPresetId when the user uploads + perspective-corrects
+  // their own wall photo (see /uploads/image/walls).
+  customWallImageUrl String?
+
+  // Position/scale of the logo on the wall image (from the "measure & position" step)
+  positionX     Float?
+  positionY     Float?
+  scale         Float?
+  rotation      Float?       @default(0)
+
+  // Real-world dimensions
+  widthInches   Float?
+  heightInches  Float?
+  areaSqIn      Float?
+  areaSqFt      Float?
+
+  status        DesignStatus @default(DRAFT)
+
+  spec          SignSpec?
+  renders       Render[]
+  chatMessages  ChatMessage[]
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model SignSpec {
+  id                      String   @id @default(uuid())
+  designId                String   @unique
+  design                  Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  channelLetterType       String   @default("Faux Neon")
+  faceColor               String   @default("Per Logo")
+  faceColorTreatment      String   @default("Per Logo")
+  trimCapColor            String   @default("Black")
+  returnColor             String   @default("Black")
+  returnDepth             String   @default("5\"")
+  installationMethod      String   @default("Flush Mounted")
+  backerPanelOption       String   @default("No Backer")
+  backerPanelColor        String?
+  quantity                Int      @default(1)
+  showSizesOnProof        Boolean  @default(true)
+  materialsThicknessShown Boolean  @default(false)
+
+  updatedAt               DateTime @updatedAt
+}
+
+model Render {
+  id           String   @id @default(uuid())
+  designId     String
+  design       Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  version      Int      @default(1)
+  dayImageUrl  String
+  nightImageUrl String
+  promptUsed   String
+
+  createdAt    DateTime @default(now())
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  designId  String
+  design    Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  role      ChatRole
+  content   String
+
+  // text-embedding-3-small -> 1536 dims. Used for RAG context retrieval
+  // in the LangGraph revision agent (pgvector similarity search).
+  embedding Unsupported("vector(1536)")?
+
+  createdAt DateTime @default(now())
+}
