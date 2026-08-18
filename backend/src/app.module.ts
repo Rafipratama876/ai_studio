@@ -7,6 +7,7 @@ import { RenderModule } from './render/render.module';
 import { RevisionModule } from './revision/revision.module';
 import { ExportModule } from './export/export.module';
 import { UploadsModule } from './uploads/uploads.module';
+import { ProductTypesModule } from './product-types/product-types.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { UploadsModule } from './uploads/uploads.module';
     RevisionModule,
     ExportModule,
     UploadsModule,
+    ProductTypesModule,
   ],
 })
 export class AppModule {}

@@ -1,9 +1,10 @@
 import { readFileSync } from 'fs';
 import { UploadsService } from '../src/uploads/uploads.service';
+import { PrismaClient } from '@prisma/client';
 import { readImageBytes } from '../src/common/storage';
 
 async function main() {
-  const service = new UploadsService();
+  const service = new UploadsService(new PrismaClient() as any);
   const buffer = readFileSync('/tmp/test-logo.png');
 
   const fakeFile = {

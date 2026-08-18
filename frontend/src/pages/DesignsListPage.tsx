@@ -31,7 +31,10 @@ export default function DesignsListPage() {
             <div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{d.name}</div>
               <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
-                {d.logoText ?? 'Belum ada teks'} · {d.wallPreset?.name ?? (d.customWallImageUrl ? 'Custom Wall Photo' : 'Wall belum dipilih')}
+                {d.logoText ?? 'Belum ada teks'} ·{' '}
+                {d.productType
+                  ? d.productType.name
+                  : d.wallPreset?.name ?? (d.customWallImageUrl ? 'Custom Wall Photo' : 'Wall belum dipilih')}
               </div>
             </div>
             <span className={`status-badge status-${d.status}`}>{d.status}</span>

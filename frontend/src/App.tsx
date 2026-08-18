@@ -1,6 +1,8 @@
 import { NavLink, Route, Routes } from 'react-router-dom';
 import DesignsListPage from './pages/DesignsListPage';
+import ProductPickerPage from './pages/ProductPickerPage';
 import NewDesignWizardPage from './pages/NewDesignWizardPage';
+import GenericDesignWizardPage from './pages/GenericDesignWizardPage';
 import ReviewPage from './pages/ReviewPage';
 
 export default function App() {
@@ -21,7 +23,12 @@ export default function App() {
       <main className="main">
         <Routes>
           <Route path="/" element={<DesignsListPage />} />
-          <Route path="/new" element={<NewDesignWizardPage />} />
+          {/* Product picker (the "AI Concept" grid) is the entry point;
+              it routes to either the Channel Letters wizard or the generic
+              wizard depending on which product was picked. */}
+          <Route path="/new" element={<ProductPickerPage />} />
+          <Route path="/new/channel-letters" element={<NewDesignWizardPage />} />
+          <Route path="/new/:slug" element={<GenericDesignWizardPage />} />
           <Route path="/designs/:id" element={<ReviewPage />} />
         </Routes>
       </main>

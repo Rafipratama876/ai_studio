@@ -24,6 +24,13 @@ export default function ReviewPage() {
   if (!design) return <p>Memuat…</p>;
 
   const latestRender = design.renders[0];
+  // The chat revision agent (POST /designs/:id/revise) is still Channel
+  // Letters-only -- see revision.service.ts. Designs on the generic engine
+  // (any productType) don't get a working chat panel yet.
+  const canRevise = !design.productType;
+  const subtitle = design.productType
+    ? `${design.logoText ?? 'Belum ada teks'} · ${design.productType.name}`
+    : `${design.logoText} · ${design.wallPreset?.name ?? (design.customWallImageUrl ? 'Custom Wall Photo' : 'Wall belum dipilih')}`;
 
   async function handleSend(message: string) {
     if (!id) return;
@@ -58,7 +65,7 @@ export default function ReviewPage() {
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <h1>{design.name}</h1>
-          <p>{design.logoText} · {design.wallPreset?.name ?? (design.customWallImageUrl ? 'Custom Wall Photo' : 'Wall belum dipilih')}</p>
+          <p>{subtitle}</p>
         </div>
         <span className={`status-badge status-${design.status}`}>{design.status}</span>
       </div>
@@ -83,7 +90,7 @@ export default function ReviewPage() {
             )}
           </div>
 
-          {design.spec && (
+          {(design.spec || design.specJson) && (
             <div style={{ marginTop: 20 }}>
               <SpecSheet design={design} />
             </div>
@@ -105,7 +112,15 @@ export default function ReviewPage() {
         </div>
 
         <div style={{ height: 520 }}>
-          <ChatPanel messages={design.chatMessages ?? []} onSend={handleSend} disabled={!latestRender} />
+          {canRevise ? (
+            <ChatPanel messages={design.chatMessages ?? []} onSend={handleSend} disabled={!latestRender} />
+          ) : (
+            <div className="card" style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+              <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>
+                Revisi lewat chat belum tersedia untuk {design.productType?.name ?? 'produk ini'}.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </>

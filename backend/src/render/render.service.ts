@@ -5,15 +5,28 @@ import { buildRenderGraph } from './render.graph';
 import { saveRenderImage, readReferenceImage } from '../common/storage';
 import { CircuitOpenError } from '../common/resilience';
 import { RenderCacheService } from '../common/render-cache.service';
+import { GenericRenderService } from './generic-render.service';
 
 @Injectable()
 export class RenderService {
   private graph = buildRenderGraph(new OpenAiImageProvider());
   private cache = new RenderCacheService();
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private genericRenderService: GenericRenderService) {}
 
   async generate(designId: string) {
+    // Designs whose product type opts into the generic catalog engine (any
+    // product other than Channel Letters -- see ProductType.renderStrategy)
+    // are delegated there wholesale. Channel Letters designs have no
+    // productType (or one with no renderStrategy set) and fall straight
+    // through to the logic below, unchanged.
+    const productType = await this.prisma.design
+      .findUnique({ where: { id: designId }, select: { productType: { select: { renderStrategy: true } } } })
+      .then((d) => d?.productType);
+    if (productType?.renderStrategy) {
+      return this.genericRenderService.generate(designId);
+    }
+
     const design = await this.prisma.design.findUniqueOrThrow({
       where: { id: designId },
       include: { spec: true, wallPreset: true, renders: true },

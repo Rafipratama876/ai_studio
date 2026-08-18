@@ -1,3 +1,5 @@
+import { describeDimensions, describePlacement, PositionedDesignLike } from './prompt-placement';
+
 type SpecLike = {
   channelLetterType: string;
   faceColor: string;
@@ -7,38 +9,14 @@ type SpecLike = {
   returnDepth: string;
 };
 
-type DesignLike = {
+type DesignLike = PositionedDesignLike & {
   logoText?: string | null;
-  widthInches?: number | null;
-  heightInches?: number | null;
-  // Center point (0-1, fraction of image width/height) and width-fraction
-  // scale of the logo box the user placed in the "measure & position" step.
-  // See NewDesignWizardPage.handleWallNext on the frontend for how these are
-  // derived from the interactive positioning box.
-  positionX?: number | null;
-  positionY?: number | null;
-  scale?: number | null;
 };
 
 type WallLike = {
   name: string;
   description?: string | null;
 };
-
-/**
- * Turns positionX/positionY/scale (0-1 fractions) into a plain-English
- * placement instruction the image model can follow. Without this, the model
- * has no idea where on the photo the user actually wants the sign and tends
- * to invent its own generic placement/composition.
- */
-function describePlacement(design: DesignLike): string {
-  if (design.positionX == null || design.positionY == null) return '';
-  const horiz = design.positionX < 0.4 ? 'toward the left side' : design.positionX > 0.6 ? 'toward the right side' : 'horizontally centered';
-  const vert = design.positionY < 0.4 ? 'in the upper portion' : design.positionY > 0.6 ? 'in the lower portion' : 'vertically centered';
-  const widthPct = design.scale ? Math.round(design.scale * 100) : null;
-  const sizeNote = widthPct ? ` The sign should span roughly ${widthPct}% of the photo's width.` : '';
-  return ` Position the sign ${horiz}, ${vert} of the frame (centered at approximately ${Math.round(design.positionX * 100)}% from the left and ${Math.round(design.positionY * 100)}% from the top of the image).${sizeNote}`;
-}
 
 /**
  * Builds the day/night prompts sent to the image-EDIT call. Always grounded
@@ -51,6 +29,13 @@ function describePlacement(design: DesignLike): string {
  * OpenAiImageProvider.editImage's `referenceImages`); the prompt then points
  * the model at that image instead of describing the text, so the exact
  * wording/typography gets replicated rather than reinvented.
+ *
+ * This is Channel Letters' own dedicated prompt builder -- it stays as
+ * hand-written code (not a DB-driven ProductType.promptTemplate) since it
+ * predates the generic catalog engine and is already working/tested. Every
+ * OTHER product type (starting with Dimensional Letters) is driven by
+ * ProductType.promptTemplate + common/prompt-contexts instead -- see
+ * common/render-strategies/wall-composite.ts.
  */
 export function buildEditPrompts(
   design: DesignLike,
@@ -58,10 +43,7 @@ export function buildEditPrompts(
   opts: { hasLogoImage: boolean; wall?: WallLike } = { hasLogoImage: false },
 ) {
   const text = design.logoText?.trim() || 'SIGN';
-  const dims =
-    design.widthInches && design.heightInches
-      ? `Overall sign size approximately ${design.widthInches} x ${design.heightInches} inches.`
-      : '';
+  const dims = describeDimensions(design);
 
   const textInstruction = opts.hasLogoImage
     ? 'A second reference image is also provided: the client\'s logo/text design. Replicate its exact wording, letterforms, and layout as the dimensional channel letters — do not invent different text or a different typeface.'

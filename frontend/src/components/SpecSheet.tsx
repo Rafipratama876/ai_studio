@@ -1,9 +1,13 @@
 import { Design } from '../api/client';
 
 export default function SpecSheet({ design }: { design: Design }) {
-  const spec = design.spec;
-  if (!spec) return null;
+  if (design.spec) return <ChannelLettersSpecSheet design={design} />;
+  if (design.specJson && design.productType?.specSchema) return <GenericSpecSheet design={design} />;
+  return null;
+}
 
+function ChannelLettersSpecSheet({ design }: { design: Design }) {
+  const spec = design.spec!;
   return (
     <div className="spec-sheet">
       <div className="spec-col">
@@ -30,6 +34,37 @@ export default function SpecSheet({ design }: { design: Design }) {
         <Row k="Backer Panel Options" v={spec.backerPanelOption} />
         <Row k="Backer Panel Color" v={spec.backerPanelColor ?? 'Wall Color'} />
         <Row k="Sign Quantity" v={String(spec.quantity)} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Spec sheet for any product on the generic catalog engine: driven straight
+ * from productType.specSchema's field labels + design.specJson's values, so
+ * a new product's spec shows up here with zero new frontend code, same as
+ * DynamicSpecForm on the wizard side.
+ */
+function GenericSpecSheet({ design }: { design: Design }) {
+  const fields = design.productType!.specSchema!;
+  const specJson = design.specJson!;
+
+  return (
+    <div className="spec-sheet">
+      <div className="spec-col">
+        <h4>SIGN SPECIFICATIONS</h4>
+        {fields.map((f) => (
+          <Row key={f.key} k={f.label} v={String(specJson[f.key] ?? f.default ?? '—')} />
+        ))}
+      </div>
+      <div className="spec-col">
+        <h4>DIMENSIONS</h4>
+        <div className="spec-row">
+          <div className="k">Overall</div>
+          <div className="v" style={{ fontSize: 18 }}>{design.areaSqFt?.toFixed(2) ?? '—'} sq ft</div>
+        </div>
+        <Row k="Sign Text" v={design.logoText ?? '—'} />
+        <Row k="Dimensions" v={`${design.widthInches ?? '—'}" x ${design.heightInches ?? '—'}"`} />
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Min,
@@ -12,6 +13,44 @@ import {
 export class CreateDesignDto {
   @IsString()
   name: string;
+
+  // Omit for the original Channel Letters flow (unchanged: creates a
+  // SignSpec row). Pass a ProductType.slug to create a design on the
+  // generic catalog engine instead (see DesignsService.create).
+  @IsOptional()
+  @IsString()
+  productTypeSlug?: string;
+}
+
+export class UpdateReferenceImagesDto {
+  // { [slotKey]: "/static/..." }, keyed by the design's ProductType.referenceImageSlots.
+  @IsObject()
+  referenceImages: Record<string, string>;
+
+  @IsNumber()
+  positionX: number;
+
+  @IsNumber()
+  positionY: number;
+
+  @IsNumber()
+  @Min(0.01)
+  scale: number;
+
+  @IsOptional()
+  @IsNumber()
+  rotation?: number;
+
+  @IsNumber()
+  widthInches: number;
+
+  @IsNumber()
+  heightInches: number;
+}
+
+export class UpdateProductSpecDto {
+  @IsObject()
+  specJson: Record<string, unknown>;
 }
 
 export class UpdateLogoDto {

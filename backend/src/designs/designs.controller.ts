@@ -1,6 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { DesignsService } from './designs.service';
-import { CreateDesignDto, UpdateLogoDto, UpdateSignSpecDto, UpdateWallPositionDto } from './dto';
+import {
+  CreateDesignDto,
+  UpdateLogoDto,
+  UpdateProductSpecDto,
+  UpdateReferenceImagesDto,
+  UpdateSignSpecDto,
+  UpdateWallPositionDto,
+} from './dto';
 
 @Controller('designs')
 export class DesignsController {
@@ -34,6 +41,18 @@ export class DesignsController {
   @Patch(':id/spec')
   updateSpec(@Param('id') id: string, @Body() dto: UpdateSignSpecDto) {
     return this.service.updateSpec(id, dto);
+  }
+
+  // --- Generic catalog engine (any product other than Channel Letters) ---
+
+  @Patch(':id/reference-images')
+  updateReferenceImages(@Param('id') id: string, @Body() dto: UpdateReferenceImagesDto) {
+    return this.service.updateReferenceImages(id, dto);
+  }
+
+  @Patch(':id/product-spec')
+  updateProductSpec(@Param('id') id: string, @Body() dto: UpdateProductSpecDto) {
+    return this.service.updateProductSpec(id, dto);
   }
 
   @Patch(':id/approve')

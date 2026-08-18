@@ -24,6 +24,51 @@ enum ChatRole {
   AGENT
 }
 
+enum ProductTypeStatus {
+  ACTIVE
+  COMING_SOON
+}
+
+// Catalog of sign products this app can generate AI concepts for (see the
+// "AI Concept" grid: Channel Letters, Dimensional Letters, Plaques, ...).
+// Channel Letters is the original, hand-built implementation and keeps using
+// its own dedicated SignSpec table + render.graph.ts pipeline unchanged --
+// this row exists for it mainly so it shows up in the shared catalog listing.
+// Every OTHER product type (starting with Dimensional Letters) runs through
+// the generic engine driven by the fields below:
+//
+//   - specSchema: field definitions for this product's spec form (name,
+//     type, options, default, whether the field affects the rendered image
+//     or is quote/spec-sheet only) -- see common/product-types/spec-schema.ts
+//     for the TypeScript shape this JSON is expected to match.
+//   - promptTemplate: { day, night } strings with {{placeholder}} tokens
+//     ONLY -- plain string substitution, no conditionals/logic live in this
+//     data. Any conditional wording (e.g. "illuminated" vs "not
+//     illuminated") is computed by a small per-product TS function in
+//     common/prompt-contexts/ and handed to the template as a plain string.
+//   - referenceImageSlots: which reference images the render needs (e.g. a
+//     base/wall photo, an optional logo file).
+//   - renderStrategy: which registered pipeline in
+//     common/render-strategies/registry.ts builds the render (currently
+//     just "wall-composite"; a future "document-generation" strategy would
+//     handle non-image-gen products like Sign Schedule Chart).
+model ProductType {
+  id                  String            @id @default(uuid())
+  slug                String            @unique
+  name                String
+  iconUrl             String?
+  status              ProductTypeStatus @default(COMING_SOON)
+  sortOrder           Int               @default(0)
+  renderStrategy      String?
+  specSchema          Json?
+  promptTemplate      Json?
+  referenceImageSlots Json?
+
+  designs   Design[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model WallPreset {
   id          String   @id @default(uuid())
   name        String
@@ -44,6 +89,22 @@ model Design {
   // Set instead of wallPresetId when the user uploads + perspective-corrects
   // their own wall photo (see /uploads/image/walls).
   customWallImageUrl String?
+
+  // Which catalog product this design is for -- see ProductType. Nullable so
+  // existing (pre-catalog) Channel Letters designs keep working unchanged;
+  // every design created going forward sets this.
+  productTypeId String?
+  productType   ProductType? @relation(fields: [productTypeId], references: [id])
+  // Generic spec + reference-image storage, used only by designs whose
+  // productType runs on the generic engine (i.e. NOT Channel Letters, which
+  // keeps using the dedicated `spec` relation below + logoUrl/wallPreset/
+  // customWallImageUrl for its reference images).
+  //   specJson:        validated at the service layer against
+  //                     productType.specSchema (see common/product-types/).
+  //   referenceImages: { [slotKey]: "/static/..." }, keyed by
+  //                     productType.referenceImageSlots.
+  specJson        Json?
+  referenceImages Json?
 
   // Position/scale of the logo on the wall image (from the "measure & position" step)
   positionX     Float?

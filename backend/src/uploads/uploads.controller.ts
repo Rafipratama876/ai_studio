@@ -25,4 +25,16 @@ export class UploadsController {
     const url = await this.service.removeBackground(file);
     return { url };
   }
+
+  @Post('reference/:productSlug/:slotKey')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE_SIZE } }))
+  async uploadReferenceImage(
+    @Param('productSlug') productSlug: string,
+    @Param('slotKey') slotKey: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file uploaded.');
+    const url = await this.service.saveReferenceImage(productSlug, slotKey, file);
+    return { url };
+  }
 }

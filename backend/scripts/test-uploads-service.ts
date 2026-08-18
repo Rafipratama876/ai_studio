@@ -1,8 +1,9 @@
 import { UploadsService } from '../src/uploads/uploads.service';
+import { PrismaClient } from '@prisma/client';
 import { readImageBytes } from '../src/common/storage';
 
 async function main() {
-  const service = new UploadsService();
+  const service = new UploadsService(new PrismaClient() as any);
 
   const fakeFile = {
     mimetype: 'image/png',
