@@ -4,6 +4,7 @@ import { join } from 'path';
 import PDFDocument from 'pdfkit';
 import { createWriteStream } from 'fs';
 import { PrismaService } from '../prisma/prisma.service';
+import { SpecFieldDef } from '../common/product-types/spec-schema';
 
 const STORAGE_DIR = process.env.RENDER_STORAGE_DIR ?? './storage/renders';
 const EXPORT_DIR = join(process.cwd(), 'storage', 'exports');
@@ -15,10 +16,13 @@ export class ExportService {
   async exportPdf(designId: string): Promise<string> {
     const design = await this.prisma.design.findUniqueOrThrow({
       where: { id: designId },
-      include: { spec: true, wallPreset: true, renders: { orderBy: { version: 'desc' }, take: 1 } },
+      include: { spec: true, wallPreset: true, productType: true, renders: { orderBy: { version: 'desc' }, take: 1 } },
     });
 
-    if (!design.spec) throw new BadRequestException('Design has no spec.');
+    // Channel Letters designs have `spec` (SignSpec); designs on the generic
+    // catalog engine have `specJson` + a productType.specSchema to read
+    // field labels from instead -- see drawSpecTables.
+    if (!design.spec && !design.specJson) throw new BadRequestException('Design has no spec.');
     const latestRender = design.renders[0];
     if (!latestRender) throw new BadRequestException('Design has no render yet.');
 
@@ -31,7 +35,7 @@ export class ExportService {
 
     this.drawHeader(doc, design.name);
     this.drawRenderImages(doc, design, latestRender);
-    this.drawSpecTables(doc, design, latestRender);
+    this.drawSpecTables(doc, design);
     this.drawFooter(doc);
 
     doc.end();
@@ -73,7 +77,16 @@ export class ExportService {
     }
   }
 
-  private drawSpecTables(doc: PDFKit.PDFDocument, design: any, render: any) {
+  private drawSpecTables(doc: PDFKit.PDFDocument, design: any) {
+    if (design.spec) {
+      this.drawChannelLettersSpecTables(doc, design);
+    } else {
+      this.drawGenericSpecTables(doc, design);
+    }
+  }
+
+  /** Original Channel Letters layout, unchanged. */
+  private drawChannelLettersSpecTables(doc: PDFKit.PDFDocument, design: any) {
     const top = 310;
     const colWidth = (doc.page.width - 60) / 3;
     const spec = design.spec;
@@ -91,27 +104,14 @@ export class ExportService {
       ['Return Color', spec.returnColor],
       ['Return Depth', spec.returnDepth],
     ];
-    for (const [label, value] of specRows) {
-      doc.font('Helvetica').fontSize(7).fillColor('#666').text(label.toUpperCase(), 30, y);
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000').text(value, 30, y + 9);
-      y += 26;
-    }
+    this.drawRows(doc, specRows, 30, y);
 
     // Column 2: Logo Elevation / Dimensions
-    let x2 = 30 + colWidth + 10;
-    y = top;
-    doc.font('Helvetica-Bold').text('LOGO ELEVATION / DIMENSIONS', x2, y);
-    y += 16;
-    doc.font('Helvetica').fontSize(8).text('Overall:', x2, y);
-    y += 12;
-    doc.font('Helvetica-Bold').fontSize(14).text(`${design.areaSqFt?.toFixed(2) ?? '—'} sq ft`, x2, y);
-    y += 20;
-    doc.font('Helvetica').fontSize(9).text(design.logoText ?? '', x2, y);
-    y += 14;
-    doc.fontSize(8).text(`${design.widthInches ?? '—'}" x ${design.heightInches ?? '—'}"`, x2, y);
+    const x2 = 30 + colWidth + 10;
+    this.drawDimensionsColumn(doc, design, x2, top);
 
     // Column 3: Installation / Backer / Qty
-    let x3 = 30 + (colWidth + 10) * 2;
+    const x3 = 30 + (colWidth + 10) * 2;
     y = top;
     doc.font('Helvetica-Bold').fontSize(9).text('INSTALLATION & OPTIONS', x3, y);
     y += 16;
@@ -121,9 +121,66 @@ export class ExportService {
       ['Backer Panel Color', spec.backerPanelColor ?? 'Wall Color'],
       ['Sign Quantity', String(spec.quantity)],
     ];
-    for (const [label, value] of otherRows) {
-      doc.font('Helvetica').fontSize(7).fillColor('#666').text(label.toUpperCase(), x3, y);
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000').text(value, x3, y + 9);
+    this.drawRows(doc, otherRows, x3, y);
+  }
+
+  /**
+   * Layout for any product on the generic catalog engine: field labels come
+   * from productType.specSchema, values from design.specJson -- same
+   * approach as SpecSheet.tsx's GenericSpecSheet on the frontend. Fields are
+   * split into "visual" (affectsPrompt: true -- the actual sign spec) and
+   * "other" (affectsPrompt: false -- quote/spec-sheet only, e.g. quantity,
+   * installation method) so the columns read the same way as the Channel
+   * Letters layout above.
+   */
+  private drawGenericSpecTables(doc: PDFKit.PDFDocument, design: any) {
+    const top = 310;
+    const colWidth = (doc.page.width - 60) / 3;
+    const fields: SpecFieldDef[] = design.productType?.specSchema ?? [];
+    const specJson: Record<string, unknown> = design.specJson ?? {};
+
+    const visualFields = fields.filter((f) => f.affectsPrompt);
+    const otherFields = fields.filter((f) => !f.affectsPrompt);
+    const valueFor = (f: SpecFieldDef) => String(specJson[f.key] ?? f.default ?? '—');
+
+    // Column 1: Sign Specifications (visual fields)
+    let y = top;
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#000').text('SIGN SPECIFICATIONS', 30, y);
+    y += 16;
+    this.drawRows(doc, visualFields.map((f) => [f.label, valueFor(f)] as [string, string]), 30, y);
+
+    // Column 2: Dimensions (shared with Channel Letters layout)
+    const x2 = 30 + colWidth + 10;
+    this.drawDimensionsColumn(doc, design, x2, top);
+
+    // Column 3: other options, if this product has any non-visual fields.
+    if (otherFields.length > 0) {
+      const x3 = 30 + (colWidth + 10) * 2;
+      y = top;
+      doc.font('Helvetica-Bold').fontSize(9).text('OTHER OPTIONS', x3, y);
+      y += 16;
+      this.drawRows(doc, otherFields.map((f) => [f.label, valueFor(f)] as [string, string]), x3, y);
+    }
+  }
+
+  private drawDimensionsColumn(doc: PDFKit.PDFDocument, design: any, x: number, top: number) {
+    let y = top;
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#000').text('LOGO ELEVATION / DIMENSIONS', x, y);
+    y += 16;
+    doc.font('Helvetica').fontSize(8).text('Overall:', x, y);
+    y += 12;
+    doc.font('Helvetica-Bold').fontSize(14).text(`${design.areaSqFt?.toFixed(2) ?? '—'} sq ft`, x, y);
+    y += 20;
+    doc.font('Helvetica').fontSize(9).text(design.logoText ?? '', x, y);
+    y += 14;
+    doc.fontSize(8).text(`${design.widthInches ?? '—'}" x ${design.heightInches ?? '—'}"`, x, y);
+  }
+
+  private drawRows(doc: PDFKit.PDFDocument, rows: [string, string][], x: number, startY: number) {
+    let y = startY;
+    for (const [label, value] of rows) {
+      doc.font('Helvetica').fontSize(7).fillColor('#666').text(label.toUpperCase(), x, y);
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000').text(value, x, y + 9);
       y += 26;
     }
   }
