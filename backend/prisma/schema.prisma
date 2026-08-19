@@ -64,9 +64,35 @@ model ProductType {
   promptTemplate      Json?
   referenceImageSlots Json?
 
-  designs   Design[]
+  designs                Design[]
+  curatedReferenceImages CuratedReferenceImage[]
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+}
+
+// Admin-curated example images (e.g. a real photo of "brushed stainless
+// steel, halo-lit") used to ground a render's material/color/finish more
+// precisely than words alone, for spec combinations someone has actually
+// vetted. Tagged with the exact spec field values it's a reference FOR;
+// matched against a design's specJson at render time via plain equality on
+// every field the product marks affectsPrompt: true (see
+// common/curated-reference-images.ts) -- deliberately NOT a vector/embedding
+// search, per the cost/complexity trade-off this was designed against.
+model CuratedReferenceImage {
+  id            String      @id @default(uuid())
+  productTypeId String
+  productType   ProductType @relation(fields: [productTypeId], references: [id], onDelete: Cascade)
+
+  imageUrl String
+  // { [specFieldKey]: value }, must cover every specSchema field with
+  // affectsPrompt: true for this product or it can never match (see
+  // findMatchingCuratedImage's tagsCoverAllVisualFields check).
+  tags     Json
+  // Optional human note for whoever's curating ("bright daylight shot,
+  // shows the brushed texture well") -- not shown to the AI model.
+  label    String?
+
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }
 
 model WallPreset {

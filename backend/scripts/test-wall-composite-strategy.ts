@@ -74,7 +74,7 @@ async function main() {
     ['logo passed as a reference image (not baseImage)', calls.every((c) => c.referenceImages === 1)],
     ['"None" illumination -> night prompt says NOT illuminated', resultNone.nightPrompt.toLowerCase().includes('not illuminated')],
     ['"Halo-Lit" illumination -> night prompt mentions backlighting/glow', resultHalo.nightPrompt.toLowerCase().includes('halo-lit') || resultHalo.nightPrompt.toLowerCase().includes('glow')],
-    ['prompt points at the logo reference image instead of inventing text', resultNone.dayPrompt.includes('second reference image')],
+    ['prompt points at the logo reference image instead of inventing text', resultNone.dayPrompt.includes("client's logo/text design")],
     ['invalid select value throws instead of silently passing through', threwOnInvalidSpec],
   ] as const;
 

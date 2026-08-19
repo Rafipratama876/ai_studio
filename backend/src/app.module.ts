@@ -8,6 +8,7 @@ import { RevisionModule } from './revision/revision.module';
 import { ExportModule } from './export/export.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { ProductTypesModule } from './product-types/product-types.module';
+import { CuratedReferenceImagesModule } from './curated-reference-images/curated-reference-images.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ProductTypesModule } from './product-types/product-types.module';
     ExportModule,
     UploadsModule,
     ProductTypesModule,
+    CuratedReferenceImagesModule,
   ],
 })
 export class AppModule {}

@@ -31,7 +31,8 @@ export function createWallCompositeStrategy(imageProvider: ImageGenProvider): Re
       .map(([, buffer]) => buffer);
 
     const hasLogoImage = !!referenceImages['logo'];
-    const context = buildPromptContext(productSlug, specJson, design, hasLogoImage);
+    const hasCuratedReference = !!referenceImages['curated'];
+    const context = buildPromptContext(productSlug, specJson, design, hasLogoImage, hasCuratedReference);
 
     const dayPrompt = fillTemplate(promptTemplate.day, context);
     const nightPrompt = fillTemplate(promptTemplate.night, context);

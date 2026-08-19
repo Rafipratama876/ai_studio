@@ -4,6 +4,7 @@ import { OpenAiImageProvider } from '../common/openai-image-provider';
 import { readReferenceImage, saveRenderImage } from '../common/storage';
 import { buildRenderStrategyRegistry } from '../common/render-strategies/registry';
 import { PromptTemplate, ReferenceImageSlotDef, SpecFieldDef, validateSpecJson } from '../common/product-types/spec-schema';
+import { findMatchingCuratedImage } from '../common/curated-reference-images';
 
 /**
  * Render orchestration for any ProductType whose renderStrategy is
@@ -53,8 +54,8 @@ export class GenericRenderService {
     let result;
     try {
       const referenceImages: Record<string, Buffer> = {};
-      await Promise.all(
-        slots.map(async (slot) => {
+      await Promise.all([
+        ...slots.map(async (slot) => {
           const url = referenceImageUrls[slot.key];
           if (!url) {
             if (slot.required) throw new BadRequestException(`Missing required reference image: ${slot.label}.`);
@@ -62,7 +63,13 @@ export class GenericRenderService {
           }
           referenceImages[slot.key] = await readReferenceImage(url);
         }),
-      );
+        // Opt-in, exact-match only (see findMatchingCuratedImage) -- most
+        // renders find nothing here and behave exactly as before.
+        (async () => {
+          const match = await findMatchingCuratedImage(this.prisma, productType.id, specJson, specSchema);
+          if (match) referenceImages['curated'] = await readReferenceImage(match.imageUrl);
+        })(),
+      ]);
 
       result = await strategy({
         productSlug: productType.slug,
