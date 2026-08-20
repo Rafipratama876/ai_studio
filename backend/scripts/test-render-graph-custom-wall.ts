@@ -21,6 +21,7 @@ const spec = {
   trimCapColor: 'Black',
   returnColor: 'Black',
   returnDepth: '5"',
+  installationMethod: 'Flush Mounted',
 };
 const design = { logoText: 'TEST', widthInches: 100, heightInches: 19.25 };
 

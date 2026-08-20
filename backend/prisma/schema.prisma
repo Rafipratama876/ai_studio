@@ -70,6 +70,26 @@ model ProductType {
   updatedAt              DateTime                @updatedAt
 }
 
+// A reusable, named vocabulary of options (e.g. "backer" -> Straight Flat /
+// Straight Pan / Contour Flat / Custom / No Backer) shared across ANY
+// specSchema field, on ANY product, that references it by category via
+// SpecFieldDef.ontologyCategory (see common/product-types/spec-schema.ts).
+// One row per category -- `options` holds the richer per-option shape
+// (id/name/description/custom_value_required/...category-specific extras
+// like geometry, edge_profile) rather than a flat string[], so the AI
+// prompt can be built from real descriptions instead of a bare label. See
+// common/ontology.ts for how a field's raw stored value (an option's `id`)
+// gets resolved to that description at render time.
+model Ontology {
+  id       String @id @default(uuid())
+  category String @unique
+
+  options Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // Admin-curated example images (e.g. a real photo of "brushed stainless
 // steel, halo-lit") used to ground a render's material/color/finish more
 // precisely than words alone, for spec combinations someone has actually
@@ -143,6 +163,13 @@ model Design {
   heightInches  Float?
   areaSqIn      Float?
   areaSqFt      Float?
+  // Zoning/permit-driven ceiling on sign area (sq ft), typed in by the user
+  // -- distinct from areaSqFt (the design's actual computed area) so a proof
+  // can show both and flag if the design exceeds what's locally allowed.
+  // Optional; shown as "Not provided" when unset. Applies to every product
+  // (set alongside width/height in the measure & position step), not just
+  // Channel Letters.
+  maxSignAreaAllowed Float?
 
   status        DesignStatus @default(DRAFT)
 
@@ -162,15 +189,37 @@ model SignSpec {
   channelLetterType       String   @default("Faux Neon")
   faceColor               String   @default("Per Logo")
   faceColorTreatment      String   @default("Per Logo")
+  // Free-text detail, required (only) when faceColorTreatment is "Custom" --
+  // same storage convention as backerPanelCustomDetail/installationMethodCustomDetail.
+  faceColorTreatmentCustomDetail String?
   trimCapColor            String   @default("Black")
   returnColor             String   @default("Black")
   returnDepth             String   @default("5\"")
+  // Free-text detail, required (only) when returnDepth is "Custom" -- same
+  // storage convention as backerPanelCustomDetail/installationMethodCustomDetail/faceColorTreatmentCustomDetail.
+  returnDepthCustomDetail String?
   installationMethod      String   @default("Flush Mounted")
+  // Free-text detail, required (only) when installationMethod is "Custom" --
+  // same storage convention as backerPanelCustomDetail below.
+  installationMethodCustomDetail String?
   backerPanelOption       String   @default("No Backer")
+  // Free-text detail, required (only) when backerPanelOption is "Custom" --
+  // Channel Letters keeps storing backerPanelOption as the option's plain
+  // display name (not the shared "backer" ontology's id) to stay internally
+  // consistent with every other SignSpec field, which all store
+  // human-readable strings; the ontology is still the source of truth for
+  // which 5 names are valid (see designs/dto.ts's BACKER_PANEL_OPTIONS).
+  backerPanelCustomDetail String?
   backerPanelColor        String?
   quantity                Int      @default(1)
   showSizesOnProof        Boolean  @default(true)
-  materialsThicknessShown Boolean  @default(false)
+  // Replaces the never-wired-up materialsThicknessShown boolean -- backed by
+  // the shared "material_thickness_details" ontology, whose "standard"
+  // option carries a fixed acrylic-face/aluminum-returns/aluminum-backs
+  // thickness table (see designs/dto.ts's MATERIAL_THICKNESS_SPECS). No
+  // "Custom" option/companion detail field for this one -- the source
+  // ontology is just these two fixed choices.
+  materialsThicknessOption String @default("Do Not Show On Proof")
 
   updatedAt               DateTime @updatedAt
 }

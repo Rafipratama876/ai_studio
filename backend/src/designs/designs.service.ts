@@ -1,7 +1,9 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { SpecFieldDef, validateSpecJson } from '../common/product-types/spec-schema';
+import { SpecFieldDef } from '../common/product-types/spec-schema';
+import { expandProductTypeOntologies, validateSpecJson } from '../common/ontology';
+import { assertCustomDetailPresent } from '../common/sign-spec-validation';
 import { PUBLIC_PRODUCT_TYPE_SELECT } from '../common/product-types/public-select';
 import {
   CreateDesignDto,
@@ -24,10 +26,11 @@ export class DesignsService {
       // so an empty specJson cleanly means "not filled in yet".
       const productType = await this.prisma.productType.findUnique({ where: { slug: dto.productTypeSlug } });
       if (!productType) throw new BadRequestException(`Unknown product type "${dto.productTypeSlug}".`);
-      return this.prisma.design.create({
+      const design = await this.prisma.design.create({
         data: { name: dto.name, productTypeId: productType.id },
         include: { spec: true, productType: { select: PUBLIC_PRODUCT_TYPE_SELECT } },
       });
+      return { ...design, productType: await expandProductTypeOntologies(this.prisma, design.productType) };
     }
 
     // Original Channel Letters flow, unchanged.
@@ -40,8 +43,8 @@ export class DesignsService {
     });
   }
 
-  findAll() {
-    return this.prisma.design.findMany({
+  async findAll() {
+    const designs = await this.prisma.design.findMany({
       orderBy: { updatedAt: 'desc' },
       include: {
         spec: true,
@@ -50,10 +53,13 @@ export class DesignsService {
         renders: { orderBy: { version: 'desc' }, take: 1 },
       },
     });
+    return Promise.all(
+      designs.map(async (d) => ({ ...d, productType: await expandProductTypeOntologies(this.prisma, d.productType) })),
+    );
   }
 
-  findOne(id: string) {
-    return this.prisma.design.findUniqueOrThrow({
+  async findOne(id: string) {
+    const design = await this.prisma.design.findUniqueOrThrow({
       where: { id },
       include: {
         spec: true,
@@ -63,6 +69,7 @@ export class DesignsService {
         chatMessages: { orderBy: { createdAt: 'asc' }, select: { id: true, role: true, content: true, createdAt: true } },
       },
     });
+    return { ...design, productType: await expandProductTypeOntologies(this.prisma, design.productType) };
   }
 
   updateLogo(id: string, dto: UpdateLogoDto) {
@@ -97,11 +104,40 @@ export class DesignsService {
         heightInches: dto.heightInches,
         areaSqIn,
         areaSqFt,
+        maxSignAreaAllowed: dto.maxSignAreaAllowed ?? null,
       },
     });
   }
 
-  updateSpec(id: string, dto: UpdateSignSpecDto) {
+  async updateSpec(id: string, dto: UpdateSignSpecDto) {
+    // Every Channel Letters SignSpec field backed by a shared ontology with
+    // a "Custom" option -- add a pair here when a future ontology gets the
+    // same treatment, nothing else needs to change.
+    const customDetailPairs: [keyof UpdateSignSpecDto, keyof UpdateSignSpecDto][] = [
+      ['backerPanelOption', 'backerPanelCustomDetail'],
+      ['installationMethod', 'installationMethodCustomDetail'],
+      ['faceColorTreatment', 'faceColorTreatmentCustomDetail'],
+      ['returnDepth', 'returnDepthCustomDetail'],
+    ];
+
+    // Only bother reading the current row when this patch could actually
+    // change whether "Custom" + a missing detail is now the effective state
+    // for any pair -- avoids an extra read on unrelated spec updates.
+    if (customDetailPairs.some(([optionKey, detailKey]) => dto[optionKey] !== undefined || dto[detailKey] !== undefined)) {
+      const current = await this.prisma.signSpec.findUniqueOrThrow({ where: { designId: id } });
+      try {
+        for (const [optionKey, detailKey] of customDetailPairs) {
+          assertCustomDetailPresent(
+            optionKey,
+            (dto[optionKey] as string | undefined) ?? (current[optionKey] as string | null),
+            (dto[detailKey] as string | undefined) ?? (current[detailKey] as string | null),
+          );
+        }
+      } catch (err) {
+        throw new BadRequestException(err instanceof Error ? err.message : 'Invalid spec.');
+      }
+    }
+
     return this.prisma.signSpec.update({
       where: { designId: id },
       data: dto,
@@ -142,6 +178,7 @@ export class DesignsService {
         heightInches: dto.heightInches,
         areaSqIn,
         areaSqFt,
+        maxSignAreaAllowed: dto.maxSignAreaAllowed ?? null,
       },
     });
   }
@@ -161,7 +198,7 @@ export class DesignsService {
     const specSchema = design.productType.specSchema as unknown as SpecFieldDef[];
     let validated: Record<string, unknown>;
     try {
-      validated = validateSpecJson(specSchema, dto.specJson);
+      validated = await validateSpecJson(this.prisma, specSchema, dto.specJson);
     } catch (err) {
       throw new BadRequestException(err instanceof Error ? err.message : 'Invalid spec.');
     }

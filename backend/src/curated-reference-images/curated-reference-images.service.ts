@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { saveUploadedFile } from '../common/storage';
 import { SpecFieldDef } from '../common/product-types/spec-schema';
+import { getOntologyOptions } from '../common/ontology';
 
 const ALLOWED_MIME = ['image/png', 'image/jpeg', 'image/webp'];
 
@@ -41,7 +42,14 @@ export class CuratedReferenceImagesService {
       );
     }
     for (const field of visualFields) {
-      if (field.type === 'select' && field.options && !field.options.includes(String(tags[field.key]))) {
+      if (field.ontologyCategory) {
+        const options = await getOntologyOptions(this.prisma, field.ontologyCategory);
+        if (!options.some((o) => o.id === tags[field.key])) {
+          throw new BadRequestException(
+            `Tag "${field.key}" has invalid value "${tags[field.key]}" -- expected one of: ${options.map((o) => o.id).join(', ')}.`,
+          );
+        }
+      } else if (field.type === 'select' && field.options && !field.options.includes(String(tags[field.key]))) {
         throw new BadRequestException(
           `Tag "${field.key}" has invalid value "${tags[field.key]}" -- expected one of: ${field.options.join(', ')}.`,
         );

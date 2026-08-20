@@ -10,11 +10,15 @@ export interface SpecSnapshot {
   channelLetterType: string;
   faceColor: string;
   faceColorTreatment: string;
+  faceColorTreatmentCustomDetail?: string | null;
   trimCapColor: string;
   returnColor: string;
   returnDepth: string;
+  returnDepthCustomDetail?: string | null;
   installationMethod: string;
+  installationMethodCustomDetail?: string | null;
   backerPanelOption: string;
+  backerPanelCustomDetail?: string | null;
   backerPanelColor?: string | null;
   quantity: number;
 }
@@ -59,12 +63,15 @@ sign proof through chat. Given their instruction and the current spec, decide wh
 Respond ONLY with JSON of this shape:
 {
   "specPatch": { <only the SignSpec fields that should change, using the same field names> },
-  "needsRerender": <true if the visual appearance changes (color, letter type, return depth, etc.), false if it's a non-visual change (e.g. quantity, installation method) or just a question>,
+  "needsRerender": <true if the visual appearance changes (color, letter type, return depth, installation/mounting method, etc.), false if it's a non-visual change (e.g. quantity) or just a question>,
   "replyMessage": "<one short, friendly sentence confirming what you changed, or answering the question>"
 }
 
-Valid SignSpec fields: channelLetterType, faceColor, faceColorTreatment, trimCapColor, returnColor,
-returnDepth, installationMethod, backerPanelOption, backerPanelColor, quantity.
+Valid SignSpec fields: channelLetterType, faceColor, faceColorTreatment, faceColorTreatmentCustomDetail,
+trimCapColor, returnColor, returnDepth, returnDepthCustomDetail, installationMethod, installationMethodCustomDetail,
+backerPanelOption, backerPanelCustomDetail, backerPanelColor, quantity. faceColorTreatmentCustomDetail,
+returnDepthCustomDetail, installationMethodCustomDetail, and backerPanelCustomDetail only apply when their
+paired option is set to "Custom" -- set both together, never one without the other.
 If the instruction doesn't require any spec change, return an empty specPatch and needsRerender: false.`;
 
 const BLOCKED_REPLY_MESSAGE =

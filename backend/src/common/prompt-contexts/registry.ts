@@ -4,7 +4,7 @@ import { buildDimensionalLettersContext } from './dimensional-letters';
 /**
  * Per-product placeholder builders, keyed by ProductType.slug. Each one
  * returns only the fields specific to that product (e.g. Dimensional
- * Letters' material/faceFinish/illuminationNote) -- the fields common to
+ * Letters' material/faceColorTreatment/illuminationNote) -- the fields common to
  * every wall-composite product (text instruction, dims, placement) are
  * added by buildPromptContext below so individual product builders don't
  * have to repeat that logic.

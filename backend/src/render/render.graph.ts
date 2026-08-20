@@ -17,9 +17,13 @@ const RenderState = Annotation.Root({
     channelLetterType: string;
     faceColor: string;
     faceColorTreatment: string;
+    faceColorTreatmentCustomDetail?: string | null;
     trimCapColor: string;
     returnColor: string;
     returnDepth: string;
+    returnDepthCustomDetail?: string | null;
+    installationMethod: string;
+    installationMethodCustomDetail?: string | null;
   }>(),
   wall: Annotation<{ name: string; description?: string | null }>(),
   // The actual wall photo bytes — either the user's uploaded (perspective-

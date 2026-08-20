@@ -3,8 +3,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OpenAiImageProvider } from '../common/openai-image-provider';
 import { readReferenceImage, saveRenderImage } from '../common/storage';
 import { buildRenderStrategyRegistry } from '../common/render-strategies/registry';
-import { PromptTemplate, ReferenceImageSlotDef, SpecFieldDef, validateSpecJson } from '../common/product-types/spec-schema';
+import { PromptTemplate, ReferenceImageSlotDef, SpecFieldDef } from '../common/product-types/spec-schema';
 import { findMatchingCuratedImage } from '../common/curated-reference-images';
+import { resolveOntologyFieldsForPrompt, validateSpecJson } from '../common/ontology';
 
 /**
  * Render orchestration for any ProductType whose renderStrategy is
@@ -41,7 +42,7 @@ export class GenericRenderService {
     const specSchema = (productType.specSchema as unknown as SpecFieldDef[] | null) ?? [];
     let specJson: Record<string, unknown>;
     try {
-      specJson = validateSpecJson(specSchema, (design.specJson as Record<string, unknown> | null) ?? {});
+      specJson = await validateSpecJson(this.prisma, specSchema, (design.specJson as Record<string, unknown> | null) ?? {});
     } catch (err) {
       throw new BadRequestException(err instanceof Error ? err.message : 'Invalid spec.');
     }
@@ -71,6 +72,12 @@ export class GenericRenderService {
         })(),
       ]);
 
+      // Ontology fields are stored as raw option ids (e.g. "straight_flat")
+      // -- resolve them to their actual descriptions ONLY for the prompt.
+      // The unresolved `specJson` above is what curated-image matching
+      // compares against and what's already persisted to the design.
+      const specJsonForPrompt = await resolveOntologyFieldsForPrompt(this.prisma, specSchema, specJson);
+
       result = await strategy({
         productSlug: productType.slug,
         promptTemplate: productType.promptTemplate as unknown as PromptTemplate,
@@ -82,7 +89,7 @@ export class GenericRenderService {
           positionY: design.positionY,
           scale: design.scale,
         },
-        specJson,
+        specJson: specJsonForPrompt,
         referenceImages,
       });
     } catch (err) {

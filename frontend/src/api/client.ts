@@ -23,15 +23,24 @@ export interface SignSpec {
   channelLetterType: string;
   faceColor: string;
   faceColorTreatment: string;
+  // Required (server-enforced) only when faceColorTreatment is "Custom".
+  faceColorTreatmentCustomDetail?: string | null;
   trimCapColor: string;
   returnColor: string;
   returnDepth: string;
+  // Required (server-enforced) only when returnDepth is "Custom".
+  returnDepthCustomDetail?: string | null;
   installationMethod: string;
+  // Required (server-enforced) only when installationMethod is "Custom".
+  installationMethodCustomDetail?: string | null;
   backerPanelOption: string;
+  // Required (server-enforced) only when backerPanelOption is "Custom".
+  backerPanelCustomDetail?: string | null;
   backerPanelColor?: string | null;
   quantity: number;
   showSizesOnProof: boolean;
-  materialsThicknessShown: boolean;
+  // "Do Not Show On Proof" | "Standards" -- no "Custom" option for this one.
+  materialsThicknessOption: string;
 }
 
 export interface Render {
@@ -53,11 +62,29 @@ export interface ChatMessage {
 
 export type SpecFieldType = 'text' | 'select' | 'number' | 'boolean';
 
+export interface OntologyOption {
+  id: string;
+  name: string;
+  description: string;
+  custom_value_required?: boolean;
+  [key: string]: unknown;
+}
+
 export interface SpecFieldDef {
   key: string;
   label: string;
   type: SpecFieldType;
+  /** Plain inline options -- mutually exclusive with ontologyOptions. */
   options?: string[];
+  /**
+   * Present when this field is backed by a shared ontology (e.g. "backer")
+   * instead of listing options inline -- already resolved server-side (see
+   * backend's expandSpecSchemaOntologies), so the frontend never fetches
+   * ontologies itself. Render like a select using `name` as the label and
+   * `id` as the stored value; if the selected option's
+   * custom_value_required is true, also collect `${key}_custom`.
+   */
+  ontologyOptions?: OntologyOption[];
   default?: string | number | boolean;
   affectsPrompt: boolean;
 }
@@ -95,6 +122,9 @@ export interface Design {
   widthInches?: number | null;
   heightInches?: number | null;
   areaSqFt?: number | null;
+  // Zoning/permit ceiling on sign area (sq ft) -- optional, shown as "Not
+  // provided" on the proof when unset.
+  maxSignAreaAllowed?: number | null;
   status: 'DRAFT' | 'RENDERING' | 'READY' | 'APPROVED';
   spec?: SignSpec | null;
   renders: Render[];
@@ -129,6 +159,7 @@ export const api = {
       scale: number;
       widthInches: number;
       heightInches: number;
+      maxSignAreaAllowed?: number;
     },
   ) => request<Design>(`/designs/${id}/wall-position`, { method: 'PATCH', body: JSON.stringify(data) }),
   updateSpec: (id: string, data: Partial<SignSpec>) =>
@@ -143,6 +174,7 @@ export const api = {
       scale: number;
       widthInches: number;
       heightInches: number;
+      maxSignAreaAllowed?: number;
     },
   ) => request<Design>(`/designs/${id}/reference-images`, { method: 'PATCH', body: JSON.stringify(data) }),
   updateProductSpec: (id: string, specJson: Record<string, unknown>) =>

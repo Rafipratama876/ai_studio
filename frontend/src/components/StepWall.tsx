@@ -8,6 +8,8 @@ export interface WallStepValue {
   customWallImageUrl: string | null; // uploaded server URL (post-correction)
   widthInches: string;
   heightInches: string;
+  // Zoning/permit ceiling on sign area (sq ft) -- optional, empty string means unset.
+  maxSignAreaAllowed: string;
   box: LogoPositionerBox;
 }
 
@@ -144,6 +146,15 @@ export default function StepWall({ value, logoUrl, logoText, onChange, onBack, o
             <div className="field">
               <label>Height (inches)</label>
               <input type="number" value={value.heightInches} onChange={(e) => onChange({ heightInches: e.target.value })} placeholder="19.25" />
+            </div>
+            <div className="field">
+              <label>Max Sign Area Allowed (sq ft, opsional)</label>
+              <input
+                type="number"
+                value={value.maxSignAreaAllowed}
+                onChange={(e) => onChange({ maxSignAreaAllowed: e.target.value })}
+                placeholder="Batas dari zoning/permit, kalau ada"
+              />
             </div>
           </div>
           {areaSqFt && (

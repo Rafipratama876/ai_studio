@@ -10,11 +10,15 @@
 export interface DimensionalLettersSpec {
   material: string;
   faceColor: string;
-  faceFinish: string;
   edgeColor: string;
-  thickness: string;
   illumination: string;
-  [key: string]: unknown; // installationMethod, backerPanelOption, quantity, ... (non-visual, unused here)
+  // Already resolved to prompt-ready text by resolveOntologyFieldsForPrompt
+  // (the ontology description, or the user's own text if "Custom") by the
+  // time this function sees it -- see GenericRenderService.generate.
+  installationMethod: string;
+  faceColorTreatment: string;
+  returnDepth: string;
+  [key: string]: unknown; // backerPanelOption, quantity, ... (non-visual, unused here)
 }
 
 export function buildDimensionalLettersContext(spec: DimensionalLettersSpec): Record<string, string> {
@@ -26,9 +30,10 @@ export function buildDimensionalLettersContext(spec: DimensionalLettersSpec): Re
   return {
     material: spec.material,
     faceColor: spec.faceColor,
-    faceFinish: spec.faceFinish,
+    faceColorTreatment: spec.faceColorTreatment,
     edgeColor: spec.edgeColor,
-    thickness: spec.thickness,
+    returnDepth: spec.returnDepth,
     illuminationNote,
+    installationMethod: spec.installationMethod,
   };
 }

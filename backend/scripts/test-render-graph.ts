@@ -30,6 +30,7 @@ async function main() {
       trimCapColor: 'Black',
       returnColor: 'Black',
       returnDepth: '5"',
+      installationMethod: 'Flush Mounted',
     },
     wall: { name: 'Beige Stucco Wall', description: 'Textured beige exterior stucco' },
   });
@@ -48,7 +49,7 @@ async function main() {
   const checks = [
     ['dayPrompt contains sign text', result.dayPrompt.includes('"TEST"')],
     ['dayPrompt contains dimensions', result.dayPrompt.includes('100 x 19.25 inches')],
-    ['dayPrompt mentions daytime', result.dayPrompt.toLowerCase().includes('daytime')],
+    ['dayPrompt mentions daylight', result.dayPrompt.toLowerCase().includes('daylight')],
     ['nightPrompt mentions illuminated/glowing', /illuminated|glow/i.test(result.nightPrompt)],
     ['both images produced', !!result.dayImage && !!result.nightImage],
     ['day generated before night', callLog[0] === result.dayPrompt && callLog[1] === result.nightPrompt],

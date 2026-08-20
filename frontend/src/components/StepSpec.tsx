@@ -9,8 +9,11 @@ interface Props {
 }
 
 const CHANNEL_LETTER_TYPES = ['Faux Neon', 'Standard Illuminated', 'Reverse Halo', 'Non-Illuminated'];
-const INSTALLATION_METHODS = ['Flush Mounted', 'Raceway Mounted', 'Stand-Off Mounted'];
-const BACKER_PANEL_OPTIONS = ['No Backer', 'Straight Flat', 'Shaped to Letters'];
+const INSTALLATION_METHODS = ['Flush Mounted', 'Direct Mounted with Spacers', 'Raceway', 'Wireway', 'Custom'];
+const BACKER_PANEL_OPTIONS = ['No Backer', 'Straight Flat', 'Straight Pan', 'Contour Flat', 'Custom'];
+const FACE_COLOR_TREATMENTS = ['Per Logo', 'Color Acrylic', 'Day/Night Vinyl', 'Painted Aluminum', 'Custom'];
+const RETURN_DEPTHS = ['3"', '4"', '5"', 'Custom'];
+const MATERIAL_THICKNESS_OPTIONS = ['Do Not Show On Proof', 'Standards'];
 
 export default function StepSpec({ spec, onChange, onBack, onSubmit, submitting }: Props) {
   return (
@@ -33,7 +36,17 @@ export default function StepSpec({ spec, onChange, onBack, onSubmit, submitting 
         </div>
         <div className="field">
           <label>Face Color Treatment</label>
-          <input value={spec.faceColorTreatment ?? ''} onChange={(e) => onChange({ faceColorTreatment: e.target.value })} placeholder="Per Logo" />
+          <select value={spec.faceColorTreatment ?? 'Per Logo'} onChange={(e) => onChange({ faceColorTreatment: e.target.value })}>
+            {FACE_COLOR_TREATMENTS.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          {spec.faceColorTreatment === 'Custom' && (
+            <input
+              style={{ marginTop: 6 }}
+              value={spec.faceColorTreatmentCustomDetail ?? ''}
+              onChange={(e) => onChange({ faceColorTreatmentCustomDetail: e.target.value })}
+              placeholder="Jelaskan detail treatment custom..."
+            />
+          )}
         </div>
         <div className="field">
           <label>Trim Cap Color</label>
@@ -45,19 +58,45 @@ export default function StepSpec({ spec, onChange, onBack, onSubmit, submitting 
         </div>
         <div className="field">
           <label>Return Depth</label>
-          <input value={spec.returnDepth ?? ''} onChange={(e) => onChange({ returnDepth: e.target.value })} placeholder='5"' />
+          <select value={spec.returnDepth ?? '5"'} onChange={(e) => onChange({ returnDepth: e.target.value })}>
+            {RETURN_DEPTHS.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          {spec.returnDepth === 'Custom' && (
+            <input
+              style={{ marginTop: 6 }}
+              value={spec.returnDepthCustomDetail ?? ''}
+              onChange={(e) => onChange({ returnDepthCustomDetail: e.target.value })}
+              placeholder="Jelaskan detail return depth custom..."
+            />
+          )}
         </div>
         <div className="field">
           <label>Installation Method</label>
           <select value={spec.installationMethod ?? 'Flush Mounted'} onChange={(e) => onChange({ installationMethod: e.target.value })}>
             {INSTALLATION_METHODS.map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
+          {spec.installationMethod === 'Custom' && (
+            <input
+              style={{ marginTop: 6 }}
+              value={spec.installationMethodCustomDetail ?? ''}
+              onChange={(e) => onChange({ installationMethodCustomDetail: e.target.value })}
+              placeholder="Jelaskan detail mounting custom..."
+            />
+          )}
         </div>
         <div className="field">
           <label>Backer Panel</label>
           <select value={spec.backerPanelOption ?? 'No Backer'} onChange={(e) => onChange({ backerPanelOption: e.target.value })}>
             {BACKER_PANEL_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
+          {spec.backerPanelOption === 'Custom' && (
+            <input
+              style={{ marginTop: 6 }}
+              value={spec.backerPanelCustomDetail ?? ''}
+              onChange={(e) => onChange({ backerPanelCustomDetail: e.target.value })}
+              placeholder="Jelaskan detail backer custom..."
+            />
+          )}
         </div>
         <div className="field">
           <label>Sign Quantity</label>
@@ -67,6 +106,15 @@ export default function StepSpec({ spec, onChange, onBack, onSubmit, submitting 
             value={spec.quantity ?? 1}
             onChange={(e) => onChange({ quantity: Number(e.target.value) })}
           />
+        </div>
+        <div className="field">
+          <label>Material Thickness Details</label>
+          <select
+            value={spec.materialsThicknessOption ?? 'Do Not Show On Proof'}
+            onChange={(e) => onChange({ materialsThicknessOption: e.target.value })}
+          >
+            {MATERIAL_THICKNESS_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
         </div>
       </div>
 

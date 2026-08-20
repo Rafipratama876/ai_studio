@@ -1,7 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import { createWallCompositeStrategy } from '../src/common/render-strategies/wall-composite';
 import { ImageGenProvider } from '../src/common/image-gen-provider.interface';
-import { validateSpecJson, SpecFieldDef, PromptTemplate } from '../src/common/product-types/spec-schema';
+import { SpecFieldDef, PromptTemplate } from '../src/common/product-types/spec-schema';
+import { validateSpecJson } from '../src/common/ontology';
 
 const prisma = new PrismaClient();
 
@@ -34,7 +35,7 @@ async function main() {
 
   // Scenario A: illumination = "None"
   calls = [];
-  const specNone = validateSpecJson(specSchema, { illumination: 'None' });
+  const specNone = await validateSpecJson(prisma, specSchema, { illumination: 'None' });
   const resultNone = await strategy({
     productSlug: 'dimensional-letters',
     promptTemplate,
@@ -45,7 +46,7 @@ async function main() {
 
   // Scenario B: illumination = "Halo-Lit (LED Backlit)"
   calls = [];
-  const specHalo = validateSpecJson(specSchema, { illumination: 'Halo-Lit (LED Backlit)' });
+  const specHalo = await validateSpecJson(prisma, specSchema, { illumination: 'Halo-Lit (LED Backlit)' });
   const resultHalo = await strategy({
     productSlug: 'dimensional-letters',
     promptTemplate,
@@ -57,7 +58,7 @@ async function main() {
   // Scenario C: invalid spec value should throw, not silently pass through.
   let threwOnInvalidSpec = false;
   try {
-    validateSpecJson(specSchema, { illumination: 'Definitely Not A Real Option' });
+    await validateSpecJson(prisma, specSchema, { illumination: 'Definitely Not A Real Option' });
   } catch {
     threwOnInvalidSpec = true;
   }

@@ -23,6 +23,7 @@ export default function NewDesignWizardPage() {
     customWallImageUrl: null,
     widthInches: '',
     heightInches: '',
+    maxSignAreaAllowed: '',
     box: { xFrac: 0.25, yFrac: 0.35, widthFrac: 0.5, heightFrac: 0.3 },
   });
 
@@ -71,6 +72,7 @@ export default function NewDesignWizardPage() {
         scale: wall.box.widthFrac,
         widthInches: Number(wall.widthInches),
         heightInches: Number(wall.heightInches),
+        maxSignAreaAllowed: wall.maxSignAreaAllowed ? Number(wall.maxSignAreaAllowed) : undefined,
       });
       setStepIndex(2);
     } catch (e: any) {

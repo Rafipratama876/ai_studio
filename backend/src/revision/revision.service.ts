@@ -5,6 +5,7 @@ import { saveRenderImage, readReferenceImage } from '../common/storage';
 import { buildRevisionGraph } from './revision.graph';
 import { ChatMemoryRepository } from './chat-memory.repository';
 import { CircuitOpenError } from '../common/resilience';
+import { assertCustomDetailPresent } from '../common/sign-spec-validation';
 
 @Injectable()
 export class RevisionService {
@@ -71,7 +72,30 @@ export class RevisionService {
 
     // 3. Apply spec changes, if any.
     if (result.specPatch && Object.keys(result.specPatch).length > 0) {
-      await this.prisma.signSpec.update({ where: { designId }, data: result.specPatch });
+      const patch: Record<string, unknown> = { ...result.specPatch };
+      // Guard against the LLM setting a field to "Custom" without its
+      // paired *CustomDetail (despite INTERPRET_SYSTEM_PROMPT explicitly
+      // saying not to) -- drop just that pair back to its current value
+      // rather than persist an invalid spec or throw away a render that,
+      // at this point, has already cost a real OpenAI call to generate.
+      for (const [optionKey, detailKey] of [
+        ['backerPanelOption', 'backerPanelCustomDetail'],
+        ['installationMethod', 'installationMethodCustomDetail'],
+        ['faceColorTreatment', 'faceColorTreatmentCustomDetail'],
+        ['returnDepth', 'returnDepthCustomDetail'],
+      ] as const) {
+        try {
+          assertCustomDetailPresent(
+            optionKey,
+            (patch[optionKey] as string | undefined) ?? design.spec![optionKey],
+            (patch[detailKey] as string | undefined) ?? design.spec![detailKey],
+          );
+        } catch {
+          delete patch[optionKey];
+          delete patch[detailKey];
+        }
+      }
+      await this.prisma.signSpec.update({ where: { designId }, data: patch });
     }
 
     // 4. Persist a new render version if the agent regenerated images.

@@ -9,6 +9,7 @@ import {
   IsString,
   Min,
 } from 'class-validator';
+import { MATERIAL_THICKNESS_OPTIONS } from '../common/material-thickness';
 
 export class CreateDesignDto {
   @IsString()
@@ -46,6 +47,12 @@ export class UpdateReferenceImagesDto {
 
   @IsNumber()
   heightInches: number;
+
+  // Zoning/permit ceiling on sign area (sq ft) -- optional, shown as "Not
+  // provided" on the proof when unset.
+  @IsOptional()
+  @IsNumber()
+  maxSignAreaAllowed?: number;
 }
 
 export class UpdateProductSpecDto {
@@ -91,11 +98,24 @@ export class UpdateWallPositionDto {
 
   @IsNumber()
   heightInches: number;
+
+  // Zoning/permit ceiling on sign area (sq ft) -- optional, shown as "Not
+  // provided" on the proof when unset.
+  @IsOptional()
+  @IsNumber()
+  maxSignAreaAllowed?: number;
 }
 
 const CHANNEL_LETTER_TYPES = ['Faux Neon', 'Standard Illuminated', 'Reverse Halo', 'Non-Illuminated'];
-const INSTALLATION_METHODS = ['Flush Mounted', 'Raceway Mounted', 'Stand-Off Mounted'];
-const BACKER_PANEL_OPTIONS = ['No Backer', 'Straight Flat', 'Shaped to Letters'];
+// Mirrors the shared "backer"/"installation_method" ontologies' names (see
+// prisma/seed.ts) -- kept as plain static lists here rather than a live DB
+// lookup, so Channel Letters' validation stays synchronous and decoupled
+// from the generic engine. Update both places together if an ontology
+// changes.
+const INSTALLATION_METHODS = ['Flush Mounted', 'Direct Mounted with Spacers', 'Raceway', 'Wireway', 'Custom'];
+const BACKER_PANEL_OPTIONS = ['No Backer', 'Straight Flat', 'Straight Pan', 'Contour Flat', 'Custom'];
+const FACE_COLOR_TREATMENTS = ['Per Logo', 'Color Acrylic', 'Day/Night Vinyl', 'Painted Aluminum', 'Custom'];
+const RETURN_DEPTHS = ['3"', '4"', '5"', 'Custom'];
 
 export class UpdateSignSpecDto {
   @IsOptional()
@@ -107,8 +127,14 @@ export class UpdateSignSpecDto {
   faceColor?: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(FACE_COLOR_TREATMENTS)
   faceColorTreatment?: string;
+
+  // Required (enforced in DesignsService.updateSpec) only when
+  // faceColorTreatment is "Custom".
+  @IsOptional()
+  @IsString()
+  faceColorTreatmentCustomDetail?: string;
 
   @IsOptional()
   @IsString()
@@ -119,16 +145,34 @@ export class UpdateSignSpecDto {
   returnColor?: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(RETURN_DEPTHS)
   returnDepth?: string;
+
+  // Required (enforced in DesignsService.updateSpec) only when returnDepth
+  // is "Custom".
+  @IsOptional()
+  @IsString()
+  returnDepthCustomDetail?: string;
 
   @IsOptional()
   @IsIn(INSTALLATION_METHODS)
   installationMethod?: string;
 
+  // Required (enforced in DesignsService.updateSpec) only when
+  // installationMethod is "Custom".
+  @IsOptional()
+  @IsString()
+  installationMethodCustomDetail?: string;
+
   @IsOptional()
   @IsIn(BACKER_PANEL_OPTIONS)
   backerPanelOption?: string;
+
+  // Required (enforced in DesignsService.updateSpec, not here -- see its
+  // comment) only when backerPanelOption is "Custom".
+  @IsOptional()
+  @IsString()
+  backerPanelCustomDetail?: string;
 
   @IsOptional()
   @IsString()
@@ -144,7 +188,10 @@ export class UpdateSignSpecDto {
   @IsBoolean()
   showSizesOnProof?: boolean;
 
+  // No "Custom" option and no companion detail field for this one -- the
+  // source ontology is just these two fixed choices (see
+  // common/material-thickness.ts).
   @IsOptional()
-  @IsBoolean()
-  materialsThicknessShown?: boolean;
+  @IsIn(MATERIAL_THICKNESS_OPTIONS)
+  materialsThicknessOption?: string;
 }

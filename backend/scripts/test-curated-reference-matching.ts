@@ -13,10 +13,16 @@ async function main() {
   const fullTags: Record<string, string> = {
     material: 'Brushed Stainless Steel',
     faceColor: 'Silver',
-    faceFinish: 'Brushed Metal',
+    // faceColorTreatment is ontology-backed (see prisma/seed.ts) -- tagged
+    // by its ontology id, same convention as installationMethod below.
+    faceColorTreatment: 'painted_aluminum',
     edgeColor: 'Black',
-    thickness: '1"',
+    // returnDepth is ontology-backed too (replaced "thickness" -- see prisma/seed.ts).
+    returnDepth: '4_in',
     illumination: 'Halo-Lit (LED Backlit)',
+    // installationMethod is now affectsPrompt: true too (see prisma/seed.ts)
+    // -- tagged by its ontology id, same convention specJson itself uses.
+    installationMethod: 'flush_mounted',
   };
   const fullCandidate = await prisma.curatedReferenceImage.create({
     data: { productTypeId: productType.id, imageUrl: '/static/uploads/curated/__test__/full.png', tags: fullTags, label: '__test_full__' },

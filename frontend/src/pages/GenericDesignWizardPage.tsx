@@ -32,6 +32,7 @@ export default function GenericDesignWizardPage() {
   const [box, setBox] = useState<LogoPositionerBox>(DEFAULT_BOX);
   const [widthInches, setWidthInches] = useState('');
   const [heightInches, setHeightInches] = useState('');
+  const [maxSignAreaAllowed, setMaxSignAreaAllowed] = useState('');
 
   const [specJson, setSpecJson] = useState<Record<string, unknown>>({});
 
@@ -94,6 +95,7 @@ export default function GenericDesignWizardPage() {
         scale: box.widthFrac,
         widthInches: Number(widthInches),
         heightInches: Number(heightInches),
+        maxSignAreaAllowed: maxSignAreaAllowed ? Number(maxSignAreaAllowed) : undefined,
       });
       setStepIndex(1);
     } catch (e: any) {
@@ -206,6 +208,15 @@ export default function GenericDesignWizardPage() {
             <div className="field">
               <label>Height (inches)</label>
               <input type="number" value={heightInches} onChange={(e) => setHeightInches(e.target.value)} />
+            </div>
+            <div className="field">
+              <label>Max Sign Area Allowed (sq ft, opsional)</label>
+              <input
+                type="number"
+                value={maxSignAreaAllowed}
+                onChange={(e) => setMaxSignAreaAllowed(e.target.value)}
+                placeholder="Batas dari zoning/permit, kalau ada"
+              />
             </div>
           </div>
 
