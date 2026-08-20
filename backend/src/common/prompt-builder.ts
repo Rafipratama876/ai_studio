@@ -60,6 +60,51 @@ type DesignLike = PositionedDesignLike & {
   logoText?: string | null;
 };
 
+// Human labels for the SignSpec fields the chat revision agent can patch
+// (see revision.graph.ts's INTERPRET_SYSTEM_PROMPT) -- used to describe a
+// revision's diff in buildRevisionEditPrompt below.
+const SPEC_FIELD_LABELS: Record<string, string> = {
+  channelLetterType: 'sign type',
+  faceColor: 'letter face color',
+  faceColorTreatment: 'face color treatment',
+  faceColorTreatmentCustomDetail: 'face color treatment detail',
+  trimCapColor: 'trim cap color',
+  returnColor: 'return (side) color',
+  returnDepth: 'return depth',
+  returnDepthCustomDetail: 'return depth detail',
+  installationMethod: 'installation/mounting method',
+  installationMethodCustomDetail: 'installation method detail',
+  backerPanelOption: 'backer panel',
+  backerPanelCustomDetail: 'backer panel detail',
+  backerPanelColor: 'backer panel color',
+};
+
+/**
+ * Prompt for a chat revision that regenerates from the CURRENT rendered
+ * proof photo (day or night image, already has the sign on it) rather than
+ * from the bare wall photo -- see revision.graph.ts's regenerate_render node.
+ *
+ * buildEditPrompts (above) re-describes the entire sign from scratch every
+ * time, grounded only in the bare wall + the position/scale numbers -- fine
+ * for the first render, but across several chat revisions each independent
+ * full-regeneration call samples its own letter style/spacing/position, so
+ * proofs visibly drift revision to revision even though nothing but a color
+ * was asked to change. Editing the already-correct existing photo and
+ * describing only the delta keeps everything else anchored to what's
+ * already in the pixels instead of re-inventing it.
+ */
+export function buildRevisionEditPrompt(specPatch: Record<string, unknown>): string {
+  const changes = Object.keys(specPatch)
+    .filter((k) => SPEC_FIELD_LABELS[k])
+    .map((k) => `the ${SPEC_FIELD_LABELS[k]} to "${specPatch[k]}"`);
+  const changeText = changes.length ? `Change ${changes.join(' and ')}.` : 'Apply the requested change.';
+  return (
+    `This is the current sign proof photo. ${changeText} ` +
+    'Keep absolutely everything else in the photo identical to this image -- the same wall/background, camera angle and perspective, sign position, size, letter style/typography, letter spacing, and lighting. ' +
+    'Do not redesign, resize, reposition, or re-render any other part of the sign or photo.'
+  );
+}
+
 type WallLike = {
   name: string;
   description?: string | null;
@@ -98,12 +143,25 @@ export function buildEditPrompts(
 
   const wallNote = opts.wall?.description ? ` (${opts.wall.name.toLowerCase()}: ${opts.wall.description})` : '';
 
+  // "Per Logo" only means something when an actual logo file is attached for
+  // the model to match colors against (see textInstruction above). Without
+  // one, sending "Letter face color: Per Logo, via face colors matched
+  // individually to the logo artwork provided" points the model at artwork
+  // that doesn't exist -- it then improvises a color per letter, and does so
+  // independently (and differently) for the day vs. night edit call. Fall
+  // back to a plain, explicit color instead whenever there's no logo image
+  // to justify "Per Logo".
+  const effectiveSpec =
+    !opts.hasLogoImage && spec.faceColorTreatment === 'Per Logo'
+      ? { ...spec, faceColor: 'Black', faceColorTreatment: 'Color Acrylic' }
+      : spec;
+
   const shared = [
     `Using the first image as the exact wall photo${wallNote}, add a photorealistic dimensional channel-letter sign onto it, ${describeInstallationMethod(spec)}.`,
     'Keep the wall, its texture, framing, and perspective completely unchanged — only add the sign on top.',
     textInstruction,
     dims,
-    `Sign type: ${spec.channelLetterType}. Letter face color: ${spec.faceColor}, via ${describeFaceColorTreatment(spec)}.`,
+    `Sign type: ${spec.channelLetterType}. Letter face color: ${effectiveSpec.faceColor}, via ${describeFaceColorTreatment(effectiveSpec)}.`,
     `Trim cap color: ${spec.trimCapColor}. Return (side) color: ${spec.returnColor}, return depth: ${describeReturnDepth(spec)}.`,
   ]
     .filter(Boolean)

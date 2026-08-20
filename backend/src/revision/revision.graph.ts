@@ -1,7 +1,7 @@
 import { Annotation, StateGraph } from '@langchain/langgraph';
 import { ChatOpenAI } from '@langchain/openai';
 import { ImageGenProvider } from '../common/image-gen-provider.interface';
-import { buildEditPrompts } from '../common/prompt-builder';
+import { buildEditPrompts, buildRevisionEditPrompt } from '../common/prompt-builder';
 import { ModerationChecker, OpenAiModerationChecker } from '../common/moderation.service';
 import { CircuitBreaker, isRetryableOpenAiError, withResilience } from '../common/resilience';
 import { CachedRevisionResult, ContextCacheService } from '../common/context-cache.service';
@@ -42,6 +42,12 @@ const RevisionState = Annotation.Root({
   // regeneration is always an image EDIT grounded in these real photos.
   wallImage: Annotation<Buffer>(),
   logoImage: Annotation<Buffer | undefined>(),
+  // The most recent render's day/night bytes, if one exists -- when present,
+  // regenerate_render edits THESE photos (an anchored, minimal diff) instead
+  // of re-describing the whole sign against the bare wallImage from scratch.
+  // See buildRevisionEditPrompt's comment for why that matters.
+  previousDayImage: Annotation<Buffer | undefined>(),
+  previousNightImage: Annotation<Buffer | undefined>(),
   spec: Annotation<SpecSnapshot>(),
 
   // Produced along the way
@@ -160,6 +166,22 @@ export function buildRevisionGraph(
       };
     })
     .addNode('regenerate_render', async (state: RevisionStateType) => {
+      // Anchored path: an existing rendered proof to edit -- describe only
+      // the delta and let the model touch as little else as possible. No
+      // logo reference image here; the letters in the existing photo are
+      // already correct, so re-attaching it would just invite the model to
+      // re-draw them from scratch again.
+      if (state.previousDayImage && state.previousNightImage) {
+        const revisionPrompt = buildRevisionEditPrompt(state.specPatch);
+        const [dayImage, nightImage] = await Promise.all([
+          imageProvider.editImage(state.previousDayImage, revisionPrompt),
+          imageProvider.editImage(state.previousNightImage, revisionPrompt),
+        ]);
+        return { dayImage, nightImage };
+      }
+
+      // Fallback (no prior render, e.g. defensive/first-ever revision):
+      // full regeneration against the bare wall photo, same as render.graph.ts.
       const mergedSpec = { ...state.spec, ...state.specPatch };
       const { dayPrompt, nightPrompt } = buildEditPrompts(state.design, mergedSpec, {
         hasLogoImage: !!state.logoImage,

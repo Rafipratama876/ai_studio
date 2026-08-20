@@ -229,12 +229,17 @@ async function main() {
       'Material: {{material}}. Face color: {{faceColor}}. Color treatment: {{faceColorTreatment}} Edge color: {{edgeColor}}. Return depth: {{returnDepth}} ' +
       'Mounting: {{installationMethod}}{{placementNote}} ' +
       'Match the existing daylight in the photo, true-to-material colors visible.',
+    // Deliberately asks for a different camera angle than the source photo --
+    // direct tension with the "keep perspective unchanged" instruction above.
+    // Mirrors Channel Letters' nightPrompt (see common/prompt-builder.ts),
+    // verified there against real renders (2026-08) before being applied
+    // here too.
     night:
       'Using the first image as the exact base photo, add a photorealistic dimensional letter sign onto it. ' +
       'Keep the wall, its texture, framing, and perspective completely unchanged — only add the sign on top. {{textInstruction}} {{dims}} ' +
       'Material: {{material}}. Face color: {{faceColor}}. Color treatment: {{faceColorTreatment}} Edge color: {{edgeColor}}. Return depth: {{returnDepth}} ' +
       'Mounting: {{installationMethod}} ' +
-      '{{illuminationNote}}{{placementNote}} Darken the surroundings to nighttime.',
+      '{{illuminationNote}}{{placementNote}} Darken the surroundings to nighttime, but keep a soft ambient light on the wall surface itself (not pure black) so the raised, three-dimensional profile and depth of the letters stays clearly visible against it. Shift the camera to a three-quarter angle relative to the wall (rather than straight-on) to reveal the depth and side profile of the letters, while keeping the same wall material, surroundings, and mounting position.',
   };
 
   const referenceImageSlotsWallComposite = [

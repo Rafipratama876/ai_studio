@@ -51,6 +51,13 @@ export default function NewDesignWizardPage() {
     try {
       const id = await ensureDesign();
       await api.updateLogo(id, { logoText, logoUrl: logoUrl ?? undefined });
+      // "Per Logo" only makes sense once a logo file exists for the AI to
+      // match colors against -- without one it has no artwork to go by and
+      // improvises a color per letter (inconsistently between day and night).
+      // Swap the still-untouched default to a concrete color instead.
+      if (!logoUrl && spec.faceColorTreatment === 'Per Logo') {
+        setSpec((s) => ({ ...s, faceColor: 'Black', faceColorTreatment: 'Color Acrylic' }));
+      }
       setStepIndex(1);
     } catch (e: any) {
       setError(e.message);

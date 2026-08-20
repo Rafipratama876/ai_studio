@@ -133,15 +133,10 @@ export class ExportService {
     const x2 = x1 + colWidth + 10;
     this.drawDimensionsPanel(doc, design, x2, MIDDLE_TOP, colWidth);
 
-    // Column 3: side/section detail -- specific to channel letters'
-    // hollow face+return(+backer) construction.
+    // Column 3: side/section detail -- a fixed reference illustration (not
+    // spec-driven), same as the reference layout this was matched against.
     const x3 = x2 + colWidth + 10;
-    const hasBacker = spec.backerPanelOption && spec.backerPanelOption !== 'No Backer';
-    this.drawSectionDiagram(doc, x3, MIDDLE_TOP, colWidth, 'SIDE / SECTION DETAIL (TYPICAL CHANNEL LETTER)', [
-      ...(hasBacker ? [{ label: 'Backer', color: '#999' }] : []),
-      { label: 'Return', color: '#555' },
-      { label: 'Face', color: spec.faceColor && /^#/.test(spec.faceColor) ? spec.faceColor : '#3aa0ff' },
-    ]);
+    this.drawSectionDiagram(doc, x3, MIDDLE_TOP, colWidth, 'SIDE / SECTION DETAIL (TYPICAL CHANNEL LETTER)', 'CHANNEL LETTER');
 
     // Bottom row: 5 equal columns.
     const bottomRows: [string, string][] = [
@@ -220,15 +215,11 @@ export class ExportService {
     const x2 = x1 + colWidth + 10;
     this.drawDimensionsPanel(doc, design, x2, MIDDLE_TOP, colWidth);
 
-    // Column 3: generic material/thickness section detail -- labeled with
-    // this product's own name rather than "channel letter", and built from
-    // whatever it calls its depth/thickness field (if it has one at all).
+    // Column 3: same fixed reference illustration as Channel Letters,
+    // labeled with this product's own name.
     const x3 = x2 + colWidth + 10;
     const productName = design.productType?.name ?? 'Sign';
-    const depthField = visualFields.find((f) => /depth|thickness/i.test(f.key));
-    this.drawSectionDiagram(doc, x3, MIDDLE_TOP, colWidth, `SIDE / SECTION DETAIL (TYPICAL ${productName.toUpperCase()})`, [
-      { label: depthField?.label ?? 'Material', color: '#3aa0ff' },
-    ]);
+    this.drawSectionDiagram(doc, x3, MIDDLE_TOP, colWidth, `SIDE / SECTION DETAIL (TYPICAL ${productName.toUpperCase()})`, productName.toUpperCase());
 
     // Bottom row: non-visual fields + Max Sign Area Allowed, 5 columns.
     const bottomRows: [string, string][] = [
@@ -293,52 +284,38 @@ export class ExportService {
   }
 
   /**
-   * Schematic side/section-view diagram: a hatched wall on the left, with
-   * one or more labeled material "layers" extending out from it (e.g.
-   * Backer -> Return -> Face for a channel letter, or just a single
-   * Material layer for a generic product). Deliberately illustrative, not
-   * an accurate CAD drawing -- same spirit as the reference layout's own
-   * simple line-art callout.
+   * Side/section-view diagram: a hatched wall bar on the left with a single
+   * rounded "puck" shape beside it, captioned below (e.g. "CHANNEL LETTER").
+   * A fixed reference illustration, not spec-driven -- matches the
+   * reference layout's own simple, generic callout icon exactly (it doesn't
+   * break out backer/return/face as separate shapes either).
    */
-  private drawSectionDiagram(doc: PDFKit.PDFDocument, x: number, top: number, colWidth: number, title: string, layers: { label: string; color: string }[]) {
+  private drawSectionDiagram(doc: PDFKit.PDFDocument, x: number, top: number, colWidth: number, title: string, caption: string) {
     doc.font('Helvetica-Bold').fontSize(8).fillColor('#000').text(title, x, top, { width: colWidth });
 
-    const diagTop = top + 30;
-    const diagHeight = 60;
-    const wallWidth = 10;
-    const wallX = x + 10;
+    const diagTop = top + 20;
+    const diagHeight = 90;
+    const wallWidth = 8;
+    const wallX = x + 30;
 
-    // Wall: solid fill + diagonal hatch lines, clipped to the wall rect.
+    // Wall: solid fill + sparse diagonal hatch lines, clipped to the wall rect.
     doc.save();
     doc.rect(wallX, diagTop, wallWidth, diagHeight).fill('#ddd');
     doc.rect(wallX, diagTop, wallWidth, diagHeight).clip();
     doc.lineWidth(0.5).strokeColor('#999');
-    for (let hx = wallX - diagHeight; hx < wallX + wallWidth + diagHeight; hx += 6) {
+    for (let hx = wallX - diagHeight; hx < wallX + wallWidth + diagHeight; hx += 9) {
       doc.moveTo(hx, diagTop).lineTo(hx + diagHeight, diagTop + diagHeight).stroke();
     }
     doc.restore();
+    doc.lineWidth(1).strokeColor('#999').rect(wallX, diagTop, wallWidth, diagHeight).stroke();
 
-    // Layers extending right from the wall, stacked horizontally.
-    let curX = wallX + wallWidth;
-    const layerWidth = Math.min(22, Math.max(10, (colWidth - 40) / Math.max(layers.length, 1)));
-    for (const layer of layers) {
-      doc.rect(curX, diagTop + 10, layerWidth, diagHeight - 20).fillAndStroke(layer.color, '#333');
-      curX += layerWidth;
-    }
+    // The sign itself: one rounded "puck" shape beside the wall.
+    const puckWidth = 60;
+    const puckX = wallX + wallWidth + 6;
+    doc.roundedRect(puckX, diagTop, puckWidth, diagHeight, 14).fillAndStroke('#ccc', '#888');
 
-    // Legend: a small color swatch + label per item, laid out left-to-right
-    // with fixed padding -- labeling narrow rects directly underneath them
-    // (as this used to) overlaps once there are 2+ thin layers, since a
-    // rect can be much narrower than its own label text.
-    const legendItems = [{ label: 'Wall', color: '#ddd' }, ...layers];
-    doc.font('Helvetica').fontSize(6.5);
-    let legendX = x;
-    const legendY = diagTop + diagHeight + 10;
-    for (const item of legendItems) {
-      doc.rect(legendX, legendY, 6, 6).fillAndStroke(item.color, '#999');
-      doc.fillColor('#666').text(item.label, legendX + 9, legendY - 1);
-      legendX += 9 + doc.widthOfString(item.label) + 10;
-    }
+    // Caption, centered under the whole diagram.
+    doc.font('Helvetica').fontSize(7).fillColor('#666').text(caption, x, diagTop + diagHeight + 10, { width: colWidth, align: 'center' });
 
     doc.fillColor('#000');
   }

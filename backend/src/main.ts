@@ -16,7 +16,7 @@ async function bootstrap() {
   // Serve generated render images + exported PDFs statically.
   app.useStaticAssets(join(process.cwd(), 'storage'), { prefix: '/static' });
 
-  const port = process.env.PORT ?? 3001;
+  const port = process.env.PORT ?? 3000;
   await app.listen(port);
   console.log(`AI Channel Letters backend running on http://localhost:${port}`);
 }

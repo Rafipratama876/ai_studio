@@ -16,7 +16,7 @@ export class RevisionService {
   async revise(designId: string, message: string) {
     const design = await this.prisma.design.findUniqueOrThrow({
       where: { id: designId },
-      include: { spec: true, wallPreset: true, renders: true },
+      include: { spec: true, wallPreset: true, renders: { orderBy: { version: 'asc' } } },
     });
 
     if (!design.spec || (!design.wallPreset && !design.customWallImageUrl)) {
@@ -32,9 +32,15 @@ export class RevisionService {
     // a regenerated render (if this instruction needs one) stays grounded in
     // a real image instead of a text-only reinterpretation.
     const wallImageUrl = design.customWallImageUrl ?? design.wallPreset!.imageUrl;
-    const [wallImage, logoImage] = await Promise.all([
+    // Most recent render, if one exists -- handed to the graph so a
+    // revision edits THAT photo instead of fully re-describing the sign
+    // against the bare wall each time (see buildRevisionEditPrompt).
+    const latestRender = design.renders[design.renders.length - 1];
+    const [wallImage, logoImage, previousDayImage, previousNightImage] = await Promise.all([
       readReferenceImage(wallImageUrl),
       design.logoUrl ? readReferenceImage(design.logoUrl) : Promise.resolve(undefined),
+      latestRender ? readReferenceImage(latestRender.dayImageUrl) : Promise.resolve(undefined),
+      latestRender ? readReferenceImage(latestRender.nightImageUrl) : Promise.resolve(undefined),
     ]);
 
     // 2. Run the LangGraph revision agent (safety_filter -> interpret_instruction -> ...).
@@ -55,6 +61,8 @@ export class RevisionService {
         wall: design.wallPreset ?? { name: 'Uploaded Wall Photo' },
         wallImage,
         logoImage,
+        previousDayImage,
+        previousNightImage,
         spec: design.spec,
       });
     } catch (err) {

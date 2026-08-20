@@ -36,6 +36,10 @@ export default function ReviewPage() {
     if (!id) return;
     await api.revise(id, message);
     await refresh();
+    // Any exported PDF now reflects a stale render/spec -- drop it so "Buka
+    // PDF" disappears until the user re-exports, rather than silently
+    // linking to the pre-revision file.
+    setExportUrl(null);
   }
 
   async function handleApprove() {
@@ -54,7 +58,10 @@ export default function ReviewPage() {
     setBusy(true);
     try {
       const { url } = await api.exportPdf(id);
-      setExportUrl(api.assetUrl(url));
+      // The export path is the same file every time (`/static/exports/<id>.pdf`)
+      // -- bust the browser cache so "Buka PDF" always opens what was just
+      // generated, not a previously cached response for that same URL.
+      setExportUrl(`${api.assetUrl(url)}?t=${Date.now()}`);
     } finally {
       setBusy(false);
     }
